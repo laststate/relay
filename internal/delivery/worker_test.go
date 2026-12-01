@@ -286,8 +286,7 @@ func TestWorkerCircuitBreakerOpens(t *testing.T) {
 	if err := worker.Flush(ctx); err != nil {
 		t.Fatalf("flush: %v", err)
 	}
-	// All attempts should have been made (some might be skipped by circuit breaker)
-	// At minimum we should have some attempts
+	// At least one delivery attempt should be made; the circuit breaker may skip others.
 	if atomic.LoadInt32(&attempts) == 0 {
 		t.Fatal("no delivery attempts were made")
 	}

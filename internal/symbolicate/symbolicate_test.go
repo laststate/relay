@@ -137,7 +137,7 @@ func TestCacheGetPut(t *testing.T) {
 func TestCachePutEmptyArtifactSHA(t *testing.T) {
 	dir := t.TempDir()
 	cache := &Cache{Dir: dir}
-	// Should not error, just silently skip.
+	// Should not error; silently skip.
 	err := cache.Put("", Frame{Address: 0x1234})
 	if err != nil {
 		t.Fatal(err)

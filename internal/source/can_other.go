@@ -14,7 +14,7 @@ import (
 
 // canSocket is defined on all platforms so the shared read loop can type
 // assert for native SocketCAN sockets; on non-Linux builds it is never
-// instantiated and just wraps a generic net.Conn.
+// instantiated and wraps a generic net.Conn.
 type canSocket struct {
 	net.Conn
 }

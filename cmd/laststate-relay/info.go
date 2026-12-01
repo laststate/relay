@@ -127,7 +127,7 @@ func buildAboutTable() [][2]string {
 
 // tryLoadConfig attempts to read the config file without surfacing an
 // error. A missing file is not a failure for the info command — the user
-// may simply not have configured a relay yet.
+// may not have configured a relay yet.
 func tryLoadConfig(path string) (config.Config, bool) {
 	if path == "" {
 		return config.Config{}, false

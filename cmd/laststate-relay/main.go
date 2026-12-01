@@ -35,6 +35,7 @@ import (
 	"github.com/laststate/relay/internal/admin"
 	"github.com/laststate/relay/internal/analysis"
 	"github.com/laststate/relay/internal/artifact"
+	"github.com/laststate/relay/internal/billing"
 	"github.com/laststate/relay/internal/bundle"
 	"github.com/laststate/relay/internal/config"
 	"github.com/laststate/relay/internal/delivery"
@@ -44,6 +45,7 @@ import (
 	"github.com/laststate/relay/internal/lep"
 	"github.com/laststate/relay/internal/match"
 	"github.com/laststate/relay/internal/metrics"
+	"github.com/laststate/relay/internal/observability"
 	"github.com/laststate/relay/internal/privacy"
 	"github.com/laststate/relay/internal/secret"
 	mqttsource "github.com/laststate/relay/internal/source"
@@ -702,6 +704,15 @@ func runCmd(args []string) error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
+	shutdownObservability, err := observability.Setup(ctx, observability.ConfigFromEnv("laststate-relay", cliVersion))
+	if err != nil {
+		// Telemetry must never keep the daemon from starting. An
+		// observability misconfiguration is not a reason to refuse ingest.
+		fmt.Fprintf(os.Stderr, "observability disabled: %v\n", err)
+	} else {
+		defer shutdownObservability()
+	}
+
 	dashboard := ui.NewDashboard(ui.DashboardOptions{Title: "LAST STATE RELAY · daemon", Instance: cfg.Instance.Name, MaxLog: 300})
 	publish := dashboard.Publisher()
 	keyring, err := loadCryptoKeyring(cfg)
@@ -767,6 +778,63 @@ func runCmd(args []string) error {
 		}()
 	}
 	spawn("delivery", worker.Run)
+
+	// Billing link: keep the entitlement tier fresh and report forwarded usage.
+	// Fail-open — a billing outage never blocks ingest or delivery.
+	billingCfg := billing.ConfigFromEnv()
+	if billingCfg.Enabled() {
+		cache := billing.NewCache(billingCfg)
+		spawn("billing", func(ctx context.Context) error {
+			ticker := time.NewTicker(60 * time.Second)
+			defer ticker.Stop()
+			var reported int64
+			lastTier := ""
+			report := func(rctx context.Context) {
+				tier := cache.Get(rctx)
+				// Only publish a tier event when the tier actually changed: a
+				// per-tick event would evict real operator events from the
+				// dashboard ring buffer.
+				if tier.Plan != lastTier {
+					lastTier = tier.Plan
+					publish(ui.DashboardMsg{Event: &ui.Event{Time: time.Now(), Kind: ui.EventInfo, Message: "billing tier " + tier.Plan}})
+				}
+				status, err := relay.Status(rctx)
+				if err != nil {
+					return
+				}
+				delivered := int64(status.Delivered)
+				if delivered < reported {
+					reported = 0 // counter reset after prune or restore
+				}
+				delta := delivered - reported
+				if delta <= 0 {
+					return
+				}
+				key := fmt.Sprintf("%s:events:%s", billingCfg.OrgID, time.Now().UTC().Format("200601021504"))
+				if err := billingCfg.ReportUsage(rctx, delta, key); err != nil {
+					publish(ui.DashboardMsg{Event: &ui.Event{Time: time.Now(), Kind: ui.EventError, Message: "billing usage report failed", Detail: err.Error()}})
+					return
+				}
+				reported = delivered
+			}
+			report(ctx)
+			for {
+				select {
+				case <-ctx.Done():
+					// Flush the tail before returning. The daemon context is
+					// already cancelled, so use a fresh one with a short
+					// timeout: dropping up to a minute of usage on every
+					// graceful restart makes the bill wrong.
+					flushCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+					report(flushCtx)
+					cancel()
+					return nil
+				case <-ticker.C:
+					report(ctx)
+				}
+			}
+		})
+	}
 
 	adminServer := &admin.Server{Store: relay, Ingest: service, AdminToken: adminToken, SourceID: "admin"}
 	spawn("admin", func(ctx context.Context) error {

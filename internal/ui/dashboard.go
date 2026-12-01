@@ -244,8 +244,8 @@ func (d *Dashboard) upsertDestination(s DestinationState) {
 }
 
 func (d *Dashboard) tick() {
-	// The runner publishes a fresh snapshot; we just keep the previous
-	// one if nothing new arrived. This avoids a "blank" line in the
+	// The runner publishes a fresh snapshot; keep the previous one
+	// if nothing new arrived. This avoids a "blank" line in the
 	// fallback path.
 }
 
