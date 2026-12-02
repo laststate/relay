@@ -95,7 +95,7 @@ jobs:
         uses: aquasecurity/trivy-action@master
         with:
           scan-type: filesystem
-          security-checks: vuln
+          scanners: vuln
           format: table
           severity: CRITICAL,HIGH
           exit-code: 1

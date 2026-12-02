@@ -225,7 +225,11 @@ func (c *LoRaWANClient) serveGRPC(ctx context.Context, lis net.Listener, handle 
 	select {
 	case <-ctx.Done():
 		srv.GracefulStop()
-		<-errCh
+		// Wait for Serve to finish so the listener is fully released, and
+		// surface any unexpected serve error instead of discarding it.
+		if serveErr := <-errCh; serveErr != nil && !errors.Is(serveErr, grpc.ErrServerStopped) {
+			return errors.Join(ctx.Err(), fmt.Errorf("lorawan: gRPC serve: %w", serveErr))
+		}
 		return ctx.Err()
 	case err := <-errCh:
 		if err != nil && !errors.Is(err, grpc.ErrServerStopped) {
