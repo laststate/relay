@@ -86,8 +86,7 @@ func (p *Progress) Set(current int) {
 	}
 }
 
-// SetMessage changes the title shown on the left of the bar. The bar is
-// redrawn in place so the change is seamless.
+// SetMessage changes the title shown on the left of the bar.
 func (p *Progress) SetMessage(title string) {
 	if p.closed {
 		return

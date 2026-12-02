@@ -32,7 +32,7 @@ func TestSetupEnabled(t *testing.T) {
 	}
 	cleanup, err := Setup(context.Background(), cfg)
 	if err != nil {
-		// This might fail if OTLP collector is not available, that's ok.
+		// OTLP setup can fail when no collector is available; that's okay.
 		t.Skipf("OTLP setup failed (expected in test env): %v", err)
 	}
 	if cleanup == nil {

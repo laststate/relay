@@ -15,7 +15,7 @@ import (
 
 // spinnerModel is the bubbletea program that draws a single animated line.
 // The model only ever renders one line so the bubble tea runtime stays
-// extremely light: no Init, no Update loop, just a Tick.
+// extremely light: no Init, no Update loop, only a Tick.
 type spinnerModel struct {
 	spinner  spinner.Model
 	action   string
