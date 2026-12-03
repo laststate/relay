@@ -24,8 +24,8 @@ jobs:
       - name: Install syft
         shell: bash
         run: |
-          curl -sSfL https://github.com/anchore/syft/releases/download/v1.18.0/syft_1.18.0_linux_amd64.tar.gz | \
-            tar xz -C /usr/local/bin syft
+          go install github.com/anchore/syft/cmd/syft@v1.18.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       - name: Generate SBOMs
         shell: bash
         run: |

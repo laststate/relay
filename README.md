@@ -49,14 +49,20 @@ Needs Go 1.26.1+.
 
 ## Quick start
 
-The fastest path is the full stack:
+The fastest public path is the stranger-friendly Lite stack (no private
+`billing-service`); the full stack needs access to it:
 
 ```bash
-git clone --recurse-submodules https://github.com/laststate/laststate.git
+git clone https://github.com/laststate/laststate.git
 cd laststate
-docker compose up -d
-# admin → http://localhost:8383
+git submodule update --init trace relay
+docker compose -f docker-compose.lite.yml up -d
+# UI → http://localhost:8080
 ```
+
+For the full stack with simulator, metrics and billing, initialise all
+submodules (including the private `billing-service`) and use `docker compose
+up -d`.
 
 Standalone, from this repo:
 
