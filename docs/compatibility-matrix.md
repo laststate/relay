@@ -1,7 +1,9 @@
 # Compatibility matrix
 
-Supports **LEP v1 and v2** (v2 is the current wire version; v1 accepted for
-backward compatibility). Device path = Latch.
+Supports **LEP v1 and v2** validation/encode as a capability. The **shipped
+product wire is v1**; v2 is a frozen reference and is not emitted by default.
+Device path = Latch. The authoritative buyer-facing contract is
+`laststate/docs/compatibility.md`.
 
 > LEP v2.0.0 is frozen upstream (protocol `FREEZE.md`, decision 2026-08-26;
 > freeze note `9606571`). No breaking wire changes without ADR + major bump.
@@ -12,7 +14,7 @@ backward compatibility). Device path = Latch.
 
 | Component | Version | Where |
 |-----------|---------|--------|
-| LEP | v1 / v2 (v2 current) | `internal/lep` |
+| LEP | v1 (product) / v2 (reference, validation only) | `internal/lep` |
 | LEP CRC | CRC-32/IEEE | poly `0x04C11DB7` |
 | Flags | bit3 TRUNCATED, bit4 COMPRESSED | `lep.go` |
 | LEP crypto | v1 / v2 device path | `lep-crypto.md`, XChaCha+HKDF+HMAC |
