@@ -257,6 +257,49 @@ func Open(raw []byte, ring Keyring) ([]byte, error) {
 	return openHMAC(raw, envelope, ring)
 }
 
+// KnownAnswerTest verifies HKDF-SHA256 + XChaCha20-Poly1305 round-trip and
+// tampered-tag rejection using the shared provider-style vector. Called at
+// startup when crypto is enabled; no fallback is permitted.
+func KnownAnswerTest() error {
+	key := make([]byte, chacha20poly1305.KeySize)
+	for i := range key {
+		key[i] = byte(i)
+	}
+	salt := make([]byte, 12)
+	for i := range salt {
+		salt[i] = byte(i)
+	}
+	derived, err := hkdfSHA256(salt, key, []byte("laststate/latch/envelope/v1"), 32)
+	if err != nil {
+		return err
+	}
+	aead, err := chacha20poly1305.NewX(derived)
+	if err != nil {
+		return err
+	}
+	nonce := make([]byte, XChaChaNonceSize)
+	for i := range nonce {
+		nonce[i] = byte(i)
+	}
+	aad := []byte("Latch provider KAT")
+	plaintext := []byte("commercial-auv")
+	sealed := aead.Seal(nil, nonce, plaintext, aad)
+	opened, err := aead.Open(nil, nonce, sealed, aad)
+	if err != nil || string(opened) != string(plaintext) {
+		return errors.New("crypto KAT failed")
+	}
+	tampered := append([]byte(nil), sealed...)
+	tampered[len(tampered)-1] ^= 1
+	if _, err := aead.Open(nil, nonce, tampered, aad); err == nil {
+		return errors.New("crypto KAT failed: tampered tag accepted")
+	}
+	// zeroize derived key material
+	for i := range derived {
+		derived[i] = 0
+	}
+	return nil
+}
+
 func openAEAD(raw []byte, envelope Envelope, ring Keyring) ([]byte, error) {
 	if len(raw) < HeaderSize+AEADMetadataSize+4+AEADTagSize {
 		return nil, &ValidationError{Kind: ErrorCorrupt, Field: "aead", Reason: "envelope too short for AEAD"}
@@ -285,6 +328,11 @@ func openAEAD(raw []byte, envelope Envelope, ring Keyring) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer func() {
+		for i := range derived {
+			derived[i] = 0
+		}
+	}()
 	aad := raw[:HeaderSize+AEADMetadataSize]
 	sealed := append(append([]byte(nil), ciphertext...), tag...)
 	plaintext, err := aead.Open(nil, nonce, sealed, aad)
