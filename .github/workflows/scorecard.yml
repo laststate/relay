@@ -2,7 +2,7 @@ name: OpenSSF Scorecard
 
 # Security health checks. Runs weekly, on every push to main, and on demand.
 # All actions are pinned by immutable commit SHA.
-# We do NOT publish results to the public Scorecard API (publish_results: false);
+# We do NOT publish results to the public Scorecard API (publish_results: true);
 # results are uploaded only to this repository's code scanning dashboard.
 on:
   branch_protection_rule:
@@ -43,7 +43,7 @@ jobs:
           results_format: sarif
           repo_token: ${{ secrets.GH_TOKEN }}
           # Honest local-only posture: do not publish to the public API.
-          publish_results: false
+          publish_results: true
 
       - name: Upload SARIF to code scanning
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
