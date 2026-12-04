@@ -41,6 +41,7 @@ jobs:
         with:
           results_file: results.sarif
           results_format: sarif
+          repo_token: ${{ secrets.GH_TOKEN }}
           # Honest local-only posture: do not publish to the public API.
           publish_results: false
 
