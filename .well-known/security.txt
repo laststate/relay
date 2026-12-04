@@ -1,0 +1,7 @@
+# RFC 9116 security.txt
+# Security policy and vulnerability disclosure for laststate/relay.
+Contact: https://github.com/laststate/relay/security/advisories/new
+Expires: 2027-12-04T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://github.com/laststate/relay/blob/main/.well-known/security.txt
+Policy: https://github.com/laststate/relay/blob/main/SECURITY.md

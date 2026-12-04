@@ -2,10 +2,11 @@ name: Release
 on:
   push:
     tags: ['v*']
+
+# Least privilege: read-only by default. Escalate per-job only where required.
 permissions:
   contents: read
-  packages: write
-  id-token: write
+
 jobs:
   check-tag:
     runs-on: ubuntu-latest
@@ -14,6 +15,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Validate tag format (semver)
         shell: bash
         run: |
@@ -40,6 +42,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
@@ -66,6 +70,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
@@ -98,6 +104,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
@@ -124,6 +132,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
@@ -142,8 +152,16 @@ jobs:
     needs: [build-linux]
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      # Push image + attach SBOM/provenance to GHCR.
+      packages: write
+      # Keyless image signing + SLSA provenance for container image.
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Set up QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
       - name: Set up Docker Buildx
@@ -168,6 +186,7 @@ jobs:
         shell: bash
         run: echo "build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
       - name: Build and push
+        id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
@@ -176,23 +195,40 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # SBOM + SLSA provenance attached to the image (max provenance mode).
           sbom: true
           provenance: mode=max
           build-args: |
             VERSION=${GITHUB_REF_NAME}
             COMMIT=${GITHUB_SHA}
             BUILD_DATE=${{ steps.date.outputs.build_date }}
+      - name: Install cosign (pinned)
+        uses: sigstore/cosign-installer@d7d6bc7722e3daa8354c50bcb52f4837da5e9b6a # v3.8.1
+      - name: Sign container image (keyless)
+        shell: bash
+        env:
+          COSIGN_YES: 'true'
+        run: |
+          image="${{ steps.meta.outputs.tags }}"
+          # Sign by immutable digest, not tag.
+          digest="${{ steps.build.outputs.digest }}"
+          repo="ghcr.io/laststate/relay"
+          cosign sign --yes "${repo}@${digest}"
 
   publish:
     needs: [build-linux, build-windows, build-darwin, deb, docker]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      # Create GitHub release + upload artifacts.
       contents: write
+      # Keyless cosign signing of release checksums.
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: relay-*
@@ -204,6 +240,15 @@ jobs:
           cd dist
           shasum -a 256 -- * 2>/dev/null || sha256sum -- *
           shasum -a 256 -- * > checksums.sha256
+      - name: Install cosign (pinned)
+        uses: sigstore/cosign-installer@d7d6bc7722e3daa8354c50bcb52f4837da5e9b6a # v3.8.1
+      - name: Sign release checksums (keyless)
+        shell: bash
+        env:
+          COSIGN_YES: 'true'
+        run: |
+          cd dist
+          cosign sign-blob --yes --bundle checksums.sha256.bundle checksums.sha256
       - name: Create release
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v2
         with:
@@ -220,5 +265,6 @@ jobs:
             dist/laststate-relay-darwin-arm64
             dist/*.deb
             dist/checksums.sha256
+            dist/checksums.sha256.bundle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

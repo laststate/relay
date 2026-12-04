@@ -1,0 +1,42 @@
+name: Fuzzing
+
+# Native Go fuzzing for wire-protocol parsers (COBS framing, Latch stream,
+# LEP envelope/TLV). Runs brief smoke fuzzing in CI; seed corpus always runs
+# as part of `go test`. Read-only; pinned by immutable commit SHA.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: fuzz smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Fuzz COBS framing
+        shell: bash
+        run: go test -run=^$ -fuzz=Fuzz -fuzztime=20s ./internal/framing
+
+      - name: Fuzz Latch stream decoder
+        shell: bash
+        run: go test -run=^$ -fuzz=Fuzz -fuzztime=20s ./internal/latchstream
+
+      - name: Fuzz LEP wire validation
+        shell: bash
+        run: go test -run=^$ -fuzz=Fuzz -fuzztime=20s ./internal/lep

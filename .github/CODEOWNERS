@@ -1,13 +1,26 @@
-# Default ownership keeps security-sensitive changes visible to the maintainer.
+# Code owners for laststate/relay.
+#
+# Owners are responsible for review of changes to the paths they own.
+# Replace the maintainer handle(s) below with real org members / teams before
+# relying on required-reviews branch protection (see BEST-PRACTICES-EVIDENCE.md).
+# Currently: @TheusHen (repo maintainer).
+
+# Default ownership for everything.
 * @TheusHen
 
-# Core pipeline changes require explicit owner review.
+# Security-sensitive policy, supply-chain automation, and disclosure.
+/SECURITY.md @TheusHen
+/.well-known/security.txt @TheusHen
+/.github/CODEOWNERS @TheusHen
+/.github/dependabot.yml @TheusHen
+/.github/workflows/ @TheusHen
+/scripts/ @TheusHen
+/Dockerfile @TheusHen
+
+# Core pipeline / protocol / crypto paths require explicit owner review.
 /internal/lep/ @TheusHen
 /internal/delivery/ @TheusHen
-/internal/spool/ @TheusHen
 /internal/admin/ @TheusHen
-/internal/crypto/ @TheusHen
-/SECURITY.md @TheusHen
-
-# Supply-chain automation and disclosure policy require explicit owner review.
-/.github/workflows/ @TheusHen
+/internal/framing/ @TheusHen
+/internal/latchstream/ @TheusHen
+/internal/secret/ @TheusHen

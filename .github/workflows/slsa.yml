@@ -1,0 +1,78 @@
+# SLSA provenance scaffolding (prepared, not activated).
+#
+# Generates SLSA Build L3 provenance for release artifacts using the pinned
+# slsa-github-generator reusable workflow. Combined with keyless cosign signing
+# in release.yml this prepares signed releases + SLSA.
+#
+# This workflow is NOT pushed and is NOT run in this task; it is committed
+# scaffolding. Human action required before activation is listed in
+# BEST-PRACTICES-EVIDENCE.md.
+name: SLSA provenance
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: Release tag to attach provenance to (e.g. v1.2.3)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  collect-subjects:
+    name: Build artifacts and collect hashes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      subjects: ${{ steps.subjects.outputs.subjects }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build reproducible release binary
+        shell: bash
+        run: |
+          mkdir -p dist
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+            go build -trimpath -ldflags "-s -w -X main.cliVersion=${GITHUB_REF_NAME}" \
+              -o dist/laststate-relay-linux-amd64 ./cmd/laststate-relay
+
+      - name: Compute SHA-256 subjects
+        id: subjects
+        shell: bash
+        run: |
+          set -euo pipefail
+          ( cd dist && sha256sum -- * ) > subjects.sha256sum
+          echo "subjects=$(base64 -w0 subjects.sha256sum)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: slsa-subjects
+          path: subjects.sha256sum
+          if-no-files-found: error
+
+  provenance:
+    name: Generate SLSA provenance
+    needs: [collect-subjects]
+    permissions:
+      actions: read
+      # Keyless signing + Sigstore transparency log.
+      id-token: write
+      # Attach provenance to the GitHub release.
+      contents: write
+    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@f7dd8c54c2067bafc12ca7a55595d5ee9b75204a # v2.1.0
+    with:
+      base64-subjects: ${{ needs.collect-subjects.outputs.subjects }}
+      upload-assets: true
+      upload-tag-name: ${{ inputs.tag_name }}
