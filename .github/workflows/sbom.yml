@@ -5,48 +5,56 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+
+# Least privilege: read-only. SBOMs are emitted as build artifacts; nothing is pushed.
 permissions:
   contents: read
-  packages: write
+
 concurrency:
   group: sbom-${{ github.ref }}
   cancel-in-progress: true
+
+# relay pins syft for SBOM generation. Keep this version in sync with
+# scripts/sbom.sh and the CI sbom job in ci.yml.
+env:
+  SYFT_VERSION: v1.18.0
+
 jobs:
   generate:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
           cache: true
-      - name: Install syft
+
+      - name: Install syft (pinned)
         shell: bash
         run: |
-          go install github.com/anchore/syft/cmd/syft@v1.18.0
+          go install "github.com/anchore/syft/cmd/syft@${SYFT_VERSION}"
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-      - name: Generate SBOMs
+
+      - name: Generate SBOMs (SPDX + CycloneDX)
         shell: bash
         run: |
-          syft dir:. --quiet --output spdx-json=sbom.spdx.json
-          syft dir:. --quiet --output cyclonedx-json=sbom.cdx.json
+          mkdir -p sbom
+          syft dir:. --quiet --output spdx-json=sbom/sbom.spdx.json
+          syft dir:. --quiet --output cyclonedx-json=sbom/sbom.cdx.json
+
       - name: Validate SBOM files
         shell: bash
         run: |
-          test -s sbom.spdx.json || { echo "sbom.spdx.json is missing or empty" >&2; exit 1; }
-          test -s sbom.cdx.json  || { echo "sbom.cdx.json  is missing or empty" >&2; exit 1; }
+          test -s sbom/sbom.spdx.json || { echo "sbom.spdx.json is missing or empty" >&2; exit 1; }
+          test -s sbom/sbom.cdx.json  || { echo "sbom.cdx.json is missing or empty" >&2; exit 1; }
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: sbom
           path: |
-            sbom.spdx.json
-            sbom.cdx.json
+            sbom/sbom.spdx.json
+            sbom/sbom.cdx.json
           if-no-files-found: error
-      - name: Upload SBOM to GHCR package
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        shell: bash
-        run: |
-          echo "SBOM upload to GHCR is available on demand via workflow_dispatch"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

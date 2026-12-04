@@ -4,7 +4,7 @@ COMMIT := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 DATE := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 LDFLAGS := -s -w -X main.cliVersion=$(VERSION) -X main.gitCommit=$(COMMIT) -X main.buildDate=$(DATE)
 
-.PHONY: fmt test race vet build clean dist
+.PHONY: fmt test race vet build clean dist sbom
 fmt:
 	gofmt -w cmd internal
 
@@ -31,3 +31,6 @@ dist:
 
 clean:
 	rm -rf bin dist coverage.out
+
+sbom:
+	bash scripts/sbom.sh sbom
