@@ -328,6 +328,10 @@ func loadCryptoKeyring(cfg config.Config) (lep.Keyring, error) {
 	if !cfg.Crypto.Enabled {
 		return nil, nil
 	}
+	// Startup KAT: no silent fallback when crypto is enabled.
+	if err := lep.KnownAnswerTest(); err != nil {
+		return nil, fmt.Errorf("crypto known-answer test: %w", err)
+	}
 	if len(cfg.Crypto.Keys) == 0 {
 		return nil, fmt.Errorf("crypto.enabled requires at least one key")
 	}
