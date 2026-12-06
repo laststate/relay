@@ -62,6 +62,14 @@ type Envelope struct {
 	PayloadLength uint32 `json:"payload_length"`
 }
 
+// Known TLV type IDs (protocol registry; unknown types are skipped by length).
+const (
+	TLVIdentity      uint16 = 1
+	TLVCPU64         uint16 = 16
+	TLVPowerfailSeal uint16 = 23
+	TLVCapabilities  uint16 = 24
+)
+
 type TLV struct {
 	Type  uint16 `json:"type"`
 	Value []byte `json:"-"`

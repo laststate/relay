@@ -39,9 +39,14 @@ func TestResolveAmbiguityWarning(t *testing.T) {
 }
 
 func TestExtractIdentityFromTLV(t *testing.T) {
+	// Identity is nested inside TLV 1 (field_id u8 | len u8 | utf8), per the
+	// protocol registry. TLV 0x10-0x13 are NOT BuildID/ProjectID (CPU64 etc).
+	nested := []byte{
+		identProjectID, 4, 'p', 'r', 'o', 'j',
+		identFirmwareBuild, 8, 'a', 'b', 'c', 'd', '1', '2', '3', '4',
+	}
 	fields := []lep.TLV{
-		{Type: TLVBuildID, Value: []byte("abcd1234")},
-		{Type: TLVProjectID, Value: []byte("proj")},
+		{Type: TLVIdentity, Value: nested},
 	}
 	raw, err := lep.EncodeTLVs(lep.Version1, 1, 1, 1, 1, fields)
 	if err != nil {

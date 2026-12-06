@@ -5,7 +5,6 @@
 package match
 
 import (
-	"encoding/hex"
 	"fmt"
 	"strings"
 
@@ -13,12 +12,16 @@ import (
 	"github.com/laststate/relay/internal/lep"
 )
 
-// Identity-related TLV type IDs (see spec/lep-tlv-registry.md).
+// Identity-related TLV (see protocol registry). Identity is carried inside
+// TLV 1 (nested field_id u8 | len u8 | utf8); TLV 0x10-0x13 are NOT
+// BuildID/ProjectID/ReleaseID/FirmwareHash — those are CPU64/BLACKBOX/
+// MISSION/TIME_SYNC. The stale relay registry was removed.
+const TLVIdentity uint16 = 0x0001
+
+// Nested identity field IDs inside TLV 1 (protocol registry, order 1..15).
 const (
-	TLVBuildID      uint16 = 0x0010
-	TLVProjectID    uint16 = 0x0011
-	TLVReleaseID    uint16 = 0x0012
-	TLVFirmwareHash uint16 = 0x0013
+	identProjectID     = 1
+	identFirmwareBuild = 8
 )
 
 type Identity struct {
@@ -49,18 +52,26 @@ func ExtractIdentity(raw []byte, ring lep.Keyring) (Identity, error) {
 	}
 	var id Identity
 	for _, field := range fields {
-		switch field.Type {
-		case TLVBuildID:
-			id.BuildID = strings.ToLower(hex.EncodeToString(field.Value))
-			if isPrintable(field.Value) {
-				id.BuildID = strings.ToLower(strings.TrimSpace(string(field.Value)))
+		if field.Type != TLVIdentity {
+			continue
+		}
+		// Nested identity strings: field_id u8 | str_len u8 | utf8[str_len].
+		nested := field.Value
+		for len(nested) >= 2 {
+			fieldID := int(nested[0])
+			n := int(nested[1])
+			nested = nested[2:]
+			if n > len(nested) {
+				break
 			}
-		case TLVProjectID:
-			id.ProjectID = string(field.Value)
-		case TLVReleaseID:
-			id.ReleaseID = string(field.Value)
-		case TLVFirmwareHash:
-			id.FirmwareHash = strings.ToLower(hex.EncodeToString(field.Value))
+			value := string(nested[:n])
+			nested = nested[n:]
+			switch fieldID {
+			case identProjectID:
+				id.ProjectID = value
+			case identFirmwareBuild:
+				id.BuildID = strings.ToLower(strings.TrimSpace(value))
+			}
 		}
 	}
 	return id, nil
