@@ -140,14 +140,3 @@ func ResolveFromEvent(raw []byte, catalog []artifact.Artifact, ring lep.Keyring)
 	return Resolve(identity, catalog), nil
 }
 
-func isPrintable(value []byte) bool {
-	if len(value) == 0 {
-		return false
-	}
-	for _, b := range value {
-		if b < 0x20 || b > 0x7e {
-			return false
-		}
-	}
-	return true
-}
