@@ -139,4 +139,3 @@ func ResolveFromEvent(raw []byte, catalog []artifact.Artifact, ring lep.Keyring)
 	}
 	return Resolve(identity, catalog), nil
 }
-
