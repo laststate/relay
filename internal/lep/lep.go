@@ -17,14 +17,16 @@ const (
 	Magic           = "LSTP"
 	Version1        = 1
 	Version2        = 2
+	Version3        = 3
 
-	// Flags match Latch / protocol registry (v1 and v2).
+	// Flags match Latch / protocol registry.
 	FlagAuthenticated uint8 = 1 << 0
 	FlagEncrypted     uint8 = 1 << 1
 	FlagAEAD          uint8 = 1 << 2
 	FlagTruncated     uint8 = 1 << 3 // Latch: optional fields omitted
 	FlagCompressed    uint8 = 1 << 4 // Gateway zstd of payload; devices do not set this
-	KnownFlags              = FlagAuthenticated | FlagEncrypted | FlagAEAD | FlagTruncated | FlagCompressed
+	FlagHybrid        uint8 = 1 << 5 // v3 hybrid KEM + dual signature suite
+	KnownFlags              = FlagAuthenticated | FlagEncrypted | FlagAEAD | FlagTruncated | FlagCompressed | FlagHybrid
 
 	// CRC32IEEEPolynomial is the normal representation of CRC-32/ISO-HDLC.
 	CRC32IEEEPolynomial          uint32 = 0x04C11DB7
@@ -83,7 +85,7 @@ func Validate(data []byte) (Envelope, error) {
 		Sequence: binary.LittleEndian.Uint32(data[8:12]), EventID: binary.LittleEndian.Uint32(data[12:16]),
 		PayloadLength: binary.LittleEndian.Uint32(data[16:20]),
 	}
-	if envelope.Version != Version1 && envelope.Version != Version2 {
+	if envelope.Version != Version1 && envelope.Version != Version2 && envelope.Version != Version3 {
 		return envelope, &ValidationError{Kind: ErrorUnsupported, Field: "version", Reason: fmt.Sprintf("unsupported LEP version %d", envelope.Version)}
 	}
 	if envelope.Flags&^uint8(KnownFlags) != 0 {
@@ -97,10 +99,23 @@ func Validate(data []byte) (Envelope, error) {
 	}
 
 	metadataLength, authLength := 0, 0
-	if envelope.Flags&FlagAEAD != 0 {
-		metadataLength, authLength = 28, 16
-	} else if envelope.Flags&FlagAuthenticated != 0 {
-		authLength = 32
+	if envelope.Version == Version3 {
+		switch envelope.Flags {
+		case 0:
+		case FlagAuthenticated | FlagEncrypted | FlagAEAD | FlagHybrid:
+			metadataLength, authLength = V3MetaSize, AEADTagSize
+		default:
+			return envelope, &ValidationError{Kind: ErrorCorrupt, Field: "flags", Reason: "v3 requires the hybrid suite flags"}
+		}
+	} else {
+		if envelope.Flags&FlagHybrid != 0 {
+			return envelope, &ValidationError{Kind: ErrorUnsupported, Field: "flags", Reason: "hybrid suite requires version 3"}
+		}
+		if envelope.Flags&FlagAEAD != 0 {
+			metadataLength, authLength = AEADMetadataSize, AEADTagSize
+		} else if envelope.Flags&FlagAuthenticated != 0 {
+			authLength = HMACSize
+		}
 	}
 	overhead := HeaderSize + metadataLength + 4 + authLength
 	if len(data) < overhead || uint64(envelope.PayloadLength) != uint64(len(data)-overhead) {
