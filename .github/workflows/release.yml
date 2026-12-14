@@ -203,7 +203,7 @@ jobs:
             COMMIT=${GITHUB_SHA}
             BUILD_DATE=${{ steps.date.outputs.build_date }}
       - name: Install cosign (pinned)
-        uses: sigstore/cosign-installer@d7d6bc7722e3daa8354c50bcb52f4837da5e9b6a # v3.8.1
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sign container image (keyless)
         shell: bash
         env:
@@ -241,7 +241,7 @@ jobs:
           shasum -a 256 -- * 2>/dev/null || sha256sum -- *
           shasum -a 256 -- * > checksums.sha256
       - name: Install cosign (pinned)
-        uses: sigstore/cosign-installer@d7d6bc7722e3daa8354c50bcb52f4837da5e9b6a # v3.8.1
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sign release checksums (keyless)
         shell: bash
         env:
@@ -250,7 +250,7 @@ jobs:
           cd dist
           cosign sign-blob --yes --bundle checksums.sha256.bundle checksums.sha256
       - name: Create release
-        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v2
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v2
         with:
           tag_name: ${{ github.ref_name }}
           name: Release ${{ github.ref_name }}
