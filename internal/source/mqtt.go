@@ -13,6 +13,8 @@ import (
 	"time"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
+
+	"github.com/laststate/relay/internal/tlsconfig"
 )
 
 // MQTTConfig describes a durable MQTT subscription that yields raw LEP payloads.
@@ -65,7 +67,7 @@ func RunMQTT(ctx context.Context, cfg MQTTConfig, handle MQTTHandler) error {
 	if cfg.TLSConfig != nil {
 		opts.SetTLSConfig(cfg.TLSConfig)
 	} else if strings.HasPrefix(cfg.Broker, "ssl://") || strings.HasPrefix(cfg.Broker, "tls://") || strings.HasPrefix(cfg.Broker, "mqtts://") {
-		opts.SetTLSConfig(&tls.Config{MinVersion: tls.VersionTLS12})
+		opts.SetTLSConfig(tlsconfig.ClientConfig("", false))
 	}
 
 	opts.SetDefaultPublishHandler(func(_ mqtt.Client, msg mqtt.Message) {

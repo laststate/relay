@@ -133,6 +133,11 @@ func KeyIDFromNumeric(id uint32) [KeyIDSize]byte {
 
 func hkdfSHA256(salt, ikm, info []byte, length int) ([]byte, error) {
 	// Match Latch ls_hkdf_sha256: Extract then Expand.
+	// RFC 5869 limits HKDF-SHA256 output to 255 SHA-256 blocks. Reject
+	// oversized requests before the one-byte block counter can wrap.
+	if length < 0 || length > 255*sha256.Size {
+		return nil, errors.New("hkdf output length out of range")
+	}
 	if len(salt) == 0 {
 		salt = make([]byte, 32)
 	}
@@ -247,6 +252,9 @@ func Open(raw []byte, ring Keyring) ([]byte, error) {
 	envelope, err := Validate(raw)
 	if err != nil {
 		return nil, err
+	}
+	if envelope.Version == Version3 {
+		return nil, &ValidationError{Kind: ErrorUnsupported, Field: "version", Reason: "use OpenV3 for v3 envelopes"}
 	}
 	if envelope.Flags&FlagAuthenticated == 0 {
 		return append([]byte(nil), raw...), nil
