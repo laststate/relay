@@ -52,6 +52,7 @@ import (
 	"github.com/laststate/relay/internal/store"
 	"github.com/laststate/relay/internal/symbolicate"
 	"github.com/laststate/relay/internal/symbolserver"
+	"github.com/laststate/relay/internal/tlsconfig"
 	"github.com/laststate/relay/internal/ui"
 )
 
@@ -1068,7 +1069,7 @@ func serveHTTP(ctx context.Context, listen string, handler http.Handler, readTim
 }
 
 func serverTLSConfig(cfg config.TLS) (*tls.Config, error) {
-	value := &tls.Config{MinVersion: tls.VersionTLS12}
+	value := &tls.Config{MinVersion: tls.VersionTLS12, CurvePreferences: tlsconfig.CurvePreferences}
 	if cfg.RequireClientCert {
 		data, err := os.ReadFile(cfg.ClientCAFile)
 		if err != nil {
@@ -1091,7 +1092,7 @@ func destinationHTTPClient(destination config.Destination) (*http.Client, error)
 	transport.IdleConnTimeout = 90 * time.Second
 	transport.ResponseHeaderTimeout = 20 * time.Second
 	transport.TLSHandshakeTimeout = 10 * time.Second
-	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: destination.TLS.InsecureSkipVerify, ServerName: destination.TLS.ServerName} //nolint:gosec // explicit lab-only setting
+	tlsConfig := tlsconfig.ClientConfig(destination.TLS.ServerName, destination.TLS.InsecureSkipVerify)
 	if destination.TLS.CAFile != "" {
 		data, err := os.ReadFile(destination.TLS.CAFile)
 		if err != nil {
@@ -1393,7 +1394,7 @@ func lorawanSource(ctx context.Context, service ingest.Service, src config.Sourc
 }
 
 func clientTLSConfig(cfg config.TLS) (*tls.Config, error) {
-	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: cfg.InsecureSkipVerify, ServerName: cfg.ServerName} //nolint:gosec // lab-only setting controlled by operator config
+	tlsConfig := tlsconfig.ClientConfig(cfg.ServerName, cfg.InsecureSkipVerify)
 	if cfg.CAFile != "" {
 		pem, err := os.ReadFile(cfg.CAFile)
 		if err != nil {

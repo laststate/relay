@@ -17,7 +17,6 @@ package source
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -29,6 +28,8 @@ import (
 	"time"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
+
+	"github.com/laststate/relay/internal/tlsconfig"
 )
 
 // LoRaWANConfig describes a LoRaWAN source.
@@ -148,7 +149,7 @@ func (c *LoRaWANClient) runMQTT(ctx context.Context, handle LoRaWANHandler) erro
 		opts.SetPassword(c.config.APIKey)
 	}
 	if c.config.TLSEnabled {
-		opts.SetTLSConfig(&tls.Config{MinVersion: tls.VersionTLS12})
+		opts.SetTLSConfig(tlsconfig.ClientConfig("", false))
 	}
 
 	// Uplink topic for both TTN v3 and ChirpStack v4 conventions. When a

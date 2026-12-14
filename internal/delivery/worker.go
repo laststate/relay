@@ -7,7 +7,6 @@ package delivery
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -25,6 +24,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 
 	"github.com/laststate/relay/internal/store"
+	"github.com/laststate/relay/internal/tlsconfig"
 	"github.com/laststate/relay/internal/traceapi"
 )
 
@@ -131,9 +131,7 @@ func defaultHTTPClient() *http.Client {
 	return &http.Client{
 		Timeout: 30 * time.Second,
 		Transport: &http.Transport{
-			TLSClientConfig: &tls.Config{
-				MinVersion: tls.VersionTLS12,
-			},
+			TLSClientConfig: tlsconfig.ClientConfig("", false),
 		},
 		CheckRedirect: func(request *http.Request, via []*http.Request) error {
 			// Never forward bearer credentials to a redirected host. Trace
