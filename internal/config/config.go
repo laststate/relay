@@ -276,6 +276,8 @@ type Crypto struct {
 	DecryptOnIngest    bool        `yaml:"decrypt_on_ingest"`
 	AllowOpaqueForward bool        `yaml:"allow_opaque_forward"`
 	ReplayWindow       int         `yaml:"replay_window"`
+	// Assurance: "development" (default) or "audited". Production requires "audited".
+	Assurance string `yaml:"assurance"`
 }
 
 type CryptoKey struct {
@@ -666,6 +668,15 @@ func Validate(cfg Config) error {
 		}
 	}
 	if cfg.Crypto.Enabled {
+		switch cfg.Crypto.Assurance {
+		case "", "development":
+			if cfg.Crypto.DecryptOnIngest {
+				return fmt.Errorf("crypto.assurance: %q required when crypto.decrypt_on_ingest is true", "audited")
+			}
+		case "audited":
+		default:
+			return fmt.Errorf("crypto.assurance: must be %q or %q", "development", "audited")
+		}
 		if len(cfg.Crypto.Keys) == 0 {
 			return fmt.Errorf("crypto.keys: at least one key is required when crypto.enabled is true")
 		}

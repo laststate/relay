@@ -17,7 +17,8 @@ and idempotency.
 - **At-least-once delivery** — duplicates possible after a lost response; stable IDs make retries safe
 - **Works offline** — outages do not block collection
 - **Raw kept locally** — original LEP bytes stay exportable and checksummed
-- **No cloud lock-in** — talks only to the Trace HTTP contract
+- **No cloud lock-in** - talks only to the Trace HTTP contract
+- **Provider-first crypto** - `x/crypto` + stdlib only; `crypto.assurance` (`development`/`audited`, `audited` required when `crypto.decrypt_on_ingest`); startup KAT (`lep.KnownAnswerTest`); replay; derived key zeroization. No wire change; `relay/spec/lep-crypto.md` frozen.
 
 > [!NOTE]
 > At-least-once means downstream systems must tolerate duplicates. They can:

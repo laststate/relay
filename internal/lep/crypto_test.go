@@ -186,3 +186,9 @@ func TestFlagBits(t *testing.T) {
 		t.Fatalf("FlagCompressed=%d", FlagCompressed)
 	}
 }
+
+func TestKnownAnswerTest(t *testing.T) {
+	if err := KnownAnswerTest(); err != nil {
+		t.Fatal(err)
+	}
+}
